@@ -35,9 +35,24 @@ When using `HeaderProtectionKey`, the `S1-S4` parameters must be at least 12.
 
 This repository also publishes a full-featured [OpenWrt package feed](https://2grey.github.io/awg-openwrt/) with signed IPK repositories for OpenWrt 24.x and signed APK repositories for OpenWrt 25.x and later.
 
+To update the feed from existing GitHub Releases, open **Actions → Build OpenWrt Feed (By Series) → Run workflow** and select `25.12` or `24.10`. Leave `targets` and `subtargets` empty for all platforms or set both filters. For a single version, use **Build OpenWrt Feed**.
+
 [How to upgrade OpenWrt 24.10 or 25.12 using our ASU server](docs/attended-sysupgrade.en.md)
 
 ## Installation
+
+### Minimal installation for splify2
+
+If splify2 manages your tunnels, run this command over SSH:
+
+```sh
+sh <(wget -O - https://raw.githubusercontent.com/2Grey/awg-openwrt/refs/heads/master/amneziawg-feed-install.sh) -m
+```
+
+The `-m` option installs `kmod-amneziawg`, `amneziawg-tools` and their dependencies.
+It preserves existing LuCI packages and skips interface setup and network restarts.
+Once the module is ready, open **splify2 → Plugins** and install `awg`.
+To manage interfaces in LuCI, use the full installation below.
 
 ### Via the custom package feed
 
@@ -57,15 +72,19 @@ This repository also publishes a full-featured [OpenWrt package feed](https://2g
    `luci-app-amneziawg` package if it is installed. Existing interface
    configuration is not removed.
 
-2. Reboot the router to load the new kernel modules.
-3. Clear the browser cache for LuCI JavaScript: hard-refresh the page
-   (`Ctrl+F5`) or open LuCI in a private browser window. A regular page reload
-   may not be sufficient.
-4. Create a new interface using the `AmneziaWG VPN` protocol.
+2. Review the installation report. Both installers check the tools, module autoload
+   and running module version. They run `modprobe amneziawg` if needed.
+   If an older module remains loaded after an upgrade, the installer recommends a reboot.
+3. If `netifd` has yet to register AmneziaWG, enter `y` to restart the network.
+   This may disconnect SSH or LuCI. The default answer and runs without a terminal
+   defer the restart. You can run `/etc/init.d/network restart` later.
+4. Open **Network → Interfaces → Add new interface** in LuCI and select
+   `AmneziaWG VPN`. If LuCI shows a cached version, press `Ctrl+F5`.
 
 ### Via the setup script
 
-If you only need to install the packages, use the `amneziawg-install` script. It automatically downloads the packages for your device from this repository and also offers to configure an interface using the AmneziaWG protocol.
+The `amneziawg-install.sh` script downloads packages for your device from GitHub Releases
+and offers to configure an AmneziaWG interface.
 
 If another `awg-openwrt` feed is configured (including one for an older OpenWrt
 version), the script shows its URL and offers to abort installation, overwrite
@@ -114,7 +133,9 @@ Feed checks by `apk`/`opkg` use their configured URLs. Public mirrors are operat
 by third parties; availability depends on your network.
 
 > [!IMPORTANT]
-> On a clean installation, the script can load the kernel module and configure the interface without a reboot.
+> After saving interface settings, including imports with `-c`, the script asks for
+> confirmation before restarting the network. If you decline or run without a terminal,
+> apply the settings later with `/etc/init.d/network restart`.
 > If an older kernel module remains loaded after an upgrade, reboot the router and run the script again.
 > After updating the packages, also clear the browser cache for LuCI JavaScript:
 > hard-refresh the page (`Ctrl+F5`) or open LuCI in a private browser window.
@@ -124,6 +145,7 @@ Additional script options:
 | Option | Description |
 |--------|-------------|
 | `-e` | Do not install the localization package |
+| `-m` | Install only the module and tools for splify2. Incompatible with `-a`, `-c` and `-i` |
 | `-n` | Do not configure the AmneziaWG interface |
 | `-a` | Connection profile: 2.0, 3.0, 3.1, or auto (default: auto) |
 | `-c` | Import connection settings from a `.conf` file |
@@ -195,6 +217,12 @@ This repository includes a script that retrieves the list of supported platforms
 
 Builds for older OpenWrt versions are available in the [Slava-Shchipunov/awg-openwrt](https://github.com/Slava-Shchipunov/awg-openwrt) repository.
 
+### Building for one OpenWrt release series
+
+Open **Actions → Build OpenWrt Packages (By Series) → Run workflow** and select the source branch and OpenWrt release series (`25.12` or `24.10`). Leave both filters empty to build all platforms. To limit the build, set both filters, for example `targets` = `mediatek` and `subtargets` = `filogic`. Click **Run workflow**.
+
+Start each series separately. Both series can run at the same time and share the available runners. Within each series, the workflow updates packages in every published stable release one version at a time, with platforms running in parallel. If a build fails, the remaining versions still run and the series run reports a failure. Feed and Snapshot run separately.
+
 ### Building for all supported devices
 
 1. Create a fork of this repository.
@@ -215,7 +243,7 @@ The current AWG 3.1 stack, which is compatible with AWG 2.0 and 3.0 connection p
 
 1. Create a fork of this repository.
 2. Open the **Actions** tab and enable GitHub Actions. They are disabled by default in forks.
-3. Select **Create Release on Tag** from the workflow list on the left.
+3. Select **Build OpenWrt Packages** from the workflow list on the left.
 4. Click **Run workflow**.
 5. Enter the OpenWrt version, for example `24.10.8`; a comma-separated list of `target` values, for example `stm32,ramips`; and a comma-separated list of `subtarget` values, for example `stm32mp1,mt7621`. Only existing `target/subtarget` pairs are built.
 6. Click **Run workflow**. A build for one device usually takes 10–15 minutes; after it completes, a release is created for the specified OpenWrt version.
